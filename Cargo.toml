@@ -1,0 +1,9 @@
+[package]
+name = "fast_dedup"
+version = "0.1.0"
+edition = "2026"
+
+[dependencies]
+blake3 = "1.5"       # Thuật toán hash nhanh nhất hiện nay, hỗ trợ SIMD
+jwalk = "0.8"        # Duyệt cây thư mục song song cực nhanh
+rayon = "1.10"       # Xử lý đa luồng (Data Parallelism) cho bước đọc & hash
