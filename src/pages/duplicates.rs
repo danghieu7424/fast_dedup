@@ -227,10 +227,16 @@ fn results(
         return;
     }
 
-    for (index, group) in visible_groups.iter().enumerate() {
-        group_card(ui, group, index);
-        ui.add_space(8.0);
-    }
+    let list_height = (ui.available_height() - 48.0).max(0.0);
+    egui::ScrollArea::vertical()
+        .id_salt("duplicate-results")
+        .max_height(list_height)
+        .show(ui, |ui| {
+            for (index, group) in visible_groups.iter().enumerate() {
+                group_card(ui, group, index);
+                ui.add_space(8.0);
+            }
+        });
 }
 
 fn group_card(ui: &mut egui::Ui, group: &DuplicateGroup, index: usize) {

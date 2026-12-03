@@ -13,8 +13,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "Windows environment variable WINDIR is not set",
             )
         })?;
-    let font_path = windows_directory.join("Fonts").join("segoeui.ttf");
-    let vietnamese_font = std::fs::read(font_path)?;
+    let fonts = shared::ui::theme::load_windows_fonts(&windows_directory.join("Fonts"))?;
 
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -27,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         shared::i18n::APP_NAME,
         options,
         Box::new(move |creation_context| {
-            shared::ui::theme::configure(&creation_context.egui_ctx, vietnamese_font);
+            shared::ui::theme::configure(&creation_context.egui_ctx, fonts);
             Ok(Box::new(app::DedupApp::default()))
         }),
     )?;
