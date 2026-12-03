@@ -11,6 +11,7 @@ pub const ACCENT: Color32 = Color32::from_rgb(37, 99, 235);
 pub const BORDER: Color32 = Color32::from_rgb(229, 234, 241);
 pub const SOFT_BLUE: Color32 = Color32::from_rgb(239, 245, 255);
 pub const WARNING: Color32 = Color32::from_rgb(180, 83, 9);
+pub const DANGER: Color32 = Color32::from_rgb(185, 28, 28);
 
 pub fn load_windows_fonts(font_directory: &Path) -> io::Result<Vec<(String, Vec<u8>)>> {
     let mut fonts = vec![(

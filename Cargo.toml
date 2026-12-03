@@ -1,6 +1,6 @@
 [package]
 name = "fast_dedup"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
@@ -9,3 +9,4 @@ eframe = "0.31"
 jwalk = "0.8"
 rayon = "1.10"
 rfd = "0.15"
+trash = "5.2"

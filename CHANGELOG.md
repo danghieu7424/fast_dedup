@@ -7,7 +7,7 @@ Các thay đổi đáng chú ý của dự án được ghi lại tại đây.
 ### Thêm
 
 - Thêm giao diện desktop `eframe/egui` tiếng Việt để quét thư mục, tìm và lọc nhóm tệp trùng theo tên/đường dẫn hoặc định dạng.
-- Hiển thị tên, đường dẫn đầy đủ, dung lượng và cảnh báo đường dẫn nhạy cảm cho từng tệp; không cung cấp thao tác xóa.
+- Hiển thị tên, đường dẫn đầy đủ, dung lượng và cảnh báo đường dẫn nhạy cảm cho từng tệp; hỗ trợ chọn tệp, mở vị trí và chuyển tệp đã xác nhận vào Thùng rác.
 - Tách nhãn giao diện, mô hình dữ liệu, chức năng quét và các lớp thành phần UI theo mô-đun.
 - Bổ sung kiểm thử cho quét tệp trùng và đường dẫn thư mục không hợp lệ.
 - Nạp font Segoe UI trên Windows để hiển thị tiếng Việt; thêm tiến độ riêng cho duyệt thư mục, băm mẫu và xác minh nội dung.

@@ -1,9 +1,11 @@
 # Tình trạng repository
 
+- Phiên bản hiện tại: `0.3.0`.
 - `cargo fmt --all -- --check`: đạt.
-- `cargo test --workspace`: đạt, 3 kiểm thử.
+- `cargo test --workspace`: đạt, 4 kiểm thử.
 - `cargo clippy --workspace --all-targets -- -D warnings`: đạt.
-- `cargo build --release`: đạt với phiên bản `0.2.2`.
+- `cargo build --release`: đạt; tệp chạy thử tại `target/release/fast_dedup.exe`.
 - `cargo audit`: chưa đạt; 2 advisory mức cao (`RUSTSEC-2026-0194`, `RUSTSEC-2026-0195`) cho `quick-xml 0.30.0` qua nhánh accessibility Linux của `eframe 0.31.1`; thêm 8 cảnh báo crate không còn được duy trì.
-- Giao diện nạp font hệ thống dự phòng cho chữ Trung/emoji, hiển thị tiến độ duyệt/băm theo giai đoạn và cuộn danh sách kết quả trong vùng riêng.
-- Giới hạn chức năng: chỉ quét/lọc, không xóa hoặc sửa tệp; xem [README.md](./README.md).
+- Giao diện hỗ trợ font hệ thống dự phòng cho chữ Trung/emoji, tiến độ quét theo giai đoạn và vùng cuộn kết quả riêng.
+- Tệp chỉ được chuyển vào Thùng rác sau xác nhận; không có thao tác xóa vĩnh viễn. Xem [README.md](./README.md).
+- Chưa có báo cáo đánh giá định lượng mới cho phiên bản này.

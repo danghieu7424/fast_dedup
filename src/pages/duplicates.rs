@@ -1,11 +1,12 @@
-use crate::app::DedupApp;
+use crate::app::{ActionFeedback, DedupApp};
 use crate::entities::duplicate::DuplicateGroup;
 use crate::shared::{
     i18n,
     ui::{atoms::primary_button, molecules::metric_card, organisms::safety_note, templates, theme},
 };
 use eframe::egui::{self, Align, Color32, Layout, RichText, TextEdit};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
+use std::path::PathBuf;
 
 pub fn show(context: &egui::Context, app: &mut DedupApp) {
     templates::page_frame::show(context, |ui| {
@@ -15,9 +16,20 @@ pub fn show(context: &egui::Context, app: &mut DedupApp) {
         if let Some(error) = &app.error {
             error_banner(ui, error);
         }
+        if let Some(feedback) = &app.feedback {
+            feedback_banner(ui, feedback);
+        }
         if let Some(report) = &app.report {
             ui.add_space(22.0);
-            results(ui, &mut app.search, &mut app.category, report);
+            results(
+                ui,
+                &mut app.search,
+                &mut app.category,
+                &mut app.selected_paths,
+                &mut app.confirm_delete,
+                &mut app.feedback,
+                report,
+            );
         } else if app.scanning {
             scanning_panel(ui, app);
         } else {
@@ -26,6 +38,9 @@ pub fn show(context: &egui::Context, app: &mut DedupApp) {
         ui.add_space(20.0);
         safety_note::show(ui);
     });
+    if app.confirm_delete {
+        delete_confirmation(context, app);
+    }
 }
 
 fn header(ui: &mut egui::Ui) {
@@ -103,6 +118,9 @@ fn results(
     ui: &mut egui::Ui,
     search: &mut String,
     category: &mut String,
+    selected_paths: &mut HashSet<PathBuf>,
+    confirm_delete: &mut bool,
+    feedback: &mut Option<ActionFeedback>,
     report: &crate::entities::duplicate::ScanReport,
 ) {
     let search_text = search.trim().to_lowercase();
@@ -221,6 +239,7 @@ fn results(
             });
         });
 
+    selection_toolbar(ui, &visible_groups, selected_paths, confirm_delete);
     ui.add_space(10.0);
     if visible_groups.is_empty() {
         empty_results(ui, report.groups.is_empty());
@@ -233,13 +252,64 @@ fn results(
         .max_height(list_height)
         .show(ui, |ui| {
             for (index, group) in visible_groups.iter().enumerate() {
-                group_card(ui, group, index);
+                group_card(ui, group, index, selected_paths, feedback);
                 ui.add_space(8.0);
             }
         });
 }
 
-fn group_card(ui: &mut egui::Ui, group: &DuplicateGroup, index: usize) {
+fn selection_toolbar(
+    ui: &mut egui::Ui,
+    visible_groups: &[&DuplicateGroup],
+    selected_paths: &mut HashSet<PathBuf>,
+    confirm_delete: &mut bool,
+) {
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.label(format!(
+            "{} {} {}",
+            i18n::SELECTED_FILES,
+            selected_paths.len(),
+            i18n::GROUP_FILE_COUNT
+        ));
+        if ui.button(i18n::SELECT_VISIBLE).clicked() {
+            for file in visible_groups.iter().flat_map(|group| &group.files) {
+                selected_paths.insert(file.path.clone());
+            }
+        }
+        if ui
+            .add_enabled(
+                !selected_paths.is_empty(),
+                egui::Button::new(i18n::CLEAR_SELECTION),
+            )
+            .clicked()
+        {
+            selected_paths.clear();
+        }
+        if ui
+            .add_enabled(
+                !selected_paths.is_empty(),
+                egui::Button::new(format!(
+                    "{} ({})",
+                    i18n::DELETE_SELECTED,
+                    selected_paths.len()
+                ))
+                .fill(theme::DANGER),
+            )
+            .clicked()
+        {
+            *confirm_delete = true;
+        }
+    });
+}
+
+fn group_card(
+    ui: &mut egui::Ui,
+    group: &DuplicateGroup,
+    index: usize,
+    selected_paths: &mut HashSet<PathBuf>,
+    feedback: &mut Option<ActionFeedback>,
+) {
     egui::Frame::new()
         .fill(theme::SURFACE)
         .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
@@ -262,37 +332,63 @@ fn group_card(ui: &mut egui::Ui, group: &DuplicateGroup, index: usize) {
             .show(ui, |ui| {
                 ui.add_space(5.0);
                 for file in &group.files {
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(
-                                RichText::new(file_name(&file.path))
-                                    .size(14.0)
-                                    .strong()
-                                    .color(theme::TEXT),
-                            );
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(file.path.display().to_string())
-                                        .size(12.0)
-                                        .color(theme::MUTED),
-                                )
-                                .wrap(),
-                            );
-                            if file.is_sensitive {
-                                ui.label(
-                                    RichText::new(i18n::SENSITIVE_PATH)
-                                        .size(11.0)
-                                        .color(theme::WARNING),
-                                );
+                    ui.push_id(&file.path, |ui| {
+                        ui.horizontal(|ui| {
+                            let mut selected = selected_paths.contains(&file.path);
+                            if ui.checkbox(&mut selected, "").changed() {
+                                if selected {
+                                    selected_paths.insert(file.path.clone());
+                                } else {
+                                    selected_paths.remove(&file.path);
+                                }
                             }
-                        });
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(format_bytes(file.size))
-                                    .size(12.0)
-                                    .strong()
-                                    .color(theme::TEXT),
-                            );
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new(file_name(&file.path))
+                                        .size(14.0)
+                                        .strong()
+                                        .color(theme::TEXT),
+                                );
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(file.path.display().to_string())
+                                            .size(12.0)
+                                            .color(theme::MUTED),
+                                    )
+                                    .wrap(),
+                                );
+                                if file.is_sensitive {
+                                    ui.label(
+                                        RichText::new(i18n::SENSITIVE_PATH)
+                                            .size(11.0)
+                                            .color(theme::WARNING),
+                                    );
+                                }
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(
+                                    RichText::new(format_bytes(file.size))
+                                        .size(12.0)
+                                        .strong()
+                                        .color(theme::TEXT),
+                                );
+                                if ui.small_button(i18n::OPEN_LOCATION).clicked() {
+                                    *feedback = Some(
+                                        match crate::features::file_actions::open_location(
+                                            &file.path,
+                                        ) {
+                                            Ok(()) => ActionFeedback {
+                                                message: i18n::LOCATION_OPENED.to_owned(),
+                                                is_error: false,
+                                            },
+                                            Err(message) => ActionFeedback {
+                                                message,
+                                                is_error: true,
+                                            },
+                                        },
+                                    );
+                                }
+                            });
                         });
                     });
                     ui.add_space(8.0);
@@ -423,6 +519,103 @@ fn error_banner(ui: &mut egui::Ui, error: &str) {
                     .color(Color32::from_rgb(153, 44, 35)),
             );
         });
+}
+
+fn feedback_banner(ui: &mut egui::Ui, feedback: &ActionFeedback) {
+    let (background, border, foreground) = if feedback.is_error {
+        (
+            Color32::from_rgb(255, 242, 240),
+            Color32::from_rgb(252, 205, 198),
+            Color32::from_rgb(153, 44, 35),
+        )
+    } else {
+        (
+            Color32::from_rgb(237, 250, 241),
+            Color32::from_rgb(190, 230, 202),
+            Color32::from_rgb(31, 110, 63),
+        )
+    };
+    egui::Frame::new()
+        .fill(background)
+        .stroke(egui::Stroke::new(1.0_f32, border))
+        .corner_radius(8)
+        .inner_margin(12.0)
+        .show(ui, |ui| {
+            ui.label(RichText::new(&feedback.message).color(foreground));
+        });
+}
+
+fn delete_confirmation(context: &egui::Context, app: &mut DedupApp) {
+    let selected_files: Vec<(PathBuf, u64)> = app
+        .report
+        .as_ref()
+        .into_iter()
+        .flat_map(|report| &report.groups)
+        .flat_map(|group| &group.files)
+        .filter(|file| app.selected_paths.contains(&file.path))
+        .map(|file| (file.path.clone(), file.size))
+        .collect();
+    let selected_count = app.selected_paths.len();
+    let selected_size = selected_files
+        .iter()
+        .map(|(_, size)| *size)
+        .fold(0_u64, u64::saturating_add);
+    let mut confirmed = false;
+    let mut cancelled = false;
+
+    let modal = egui::Modal::new(egui::Id::new("confirm-delete-modal")).show(context, |ui| {
+        ui.set_min_width(420.0);
+        ui.set_max_width(580.0);
+        ui.vertical(|ui| {
+            ui.heading(i18n::CONFIRM_DELETE_TITLE);
+            ui.add_space(8.0);
+            ui.label(i18n::CONFIRM_DELETE_BODY);
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(
+                    i18n::CONFIRM_DELETE_SUMMARY
+                        .replace("{count}", &selected_count.to_string())
+                        .replace("{size}", &format_bytes(selected_size)),
+                )
+                .strong(),
+            );
+            egui::ScrollArea::vertical()
+                .max_height(160.0)
+                .show(ui, |ui| {
+                    for (path, _) in selected_files.iter().take(8) {
+                        ui.add(egui::Label::new(path.display().to_string()).wrap());
+                    }
+                    if selected_count > 8 {
+                        ui.label(
+                            i18n::CONFIRM_MORE_FILES
+                                .replace("{}", &(selected_count - 8).to_string()),
+                        );
+                    }
+                });
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui
+                    .add(egui::Button::new(i18n::DELETE_CONFIRM_BUTTON).fill(theme::DANGER))
+                    .clicked()
+                {
+                    confirmed = true;
+                }
+                if ui.button(i18n::CANCEL).clicked() {
+                    cancelled = true;
+                }
+            });
+        });
+    });
+
+    if confirmed {
+        app.confirm_delete = false;
+        app.delete_selected();
+    } else if cancelled
+        || modal.backdrop_response.clicked()
+        || context.input(|input| input.key_pressed(egui::Key::Escape))
+    {
+        app.confirm_delete = false;
+    }
 }
 
 fn file_name(path: &std::path::Path) -> &str {

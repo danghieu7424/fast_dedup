@@ -2,6 +2,7 @@ use crate::entities::duplicate::ScanReport;
 use crate::features::scan::ScanProgress;
 use crate::pages::duplicates;
 use eframe::egui;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
@@ -13,10 +14,18 @@ pub struct DedupApp {
     pub report: Option<ScanReport>,
     pub search: String,
     pub category: String,
+    pub selected_paths: HashSet<PathBuf>,
+    pub confirm_delete: bool,
+    pub feedback: Option<ActionFeedback>,
     pub scan_receiver: Option<Receiver<Result<ScanReport, String>>>,
     pub progress: Option<Arc<ScanProgress>>,
     pub scanning: bool,
     pub error: Option<String>,
+}
+
+pub struct ActionFeedback {
+    pub message: String,
+    pub is_error: bool,
 }
 
 impl DedupApp {
@@ -35,6 +44,9 @@ impl DedupApp {
         self.report = None;
         self.search.clear();
         self.category.clear();
+        self.selected_paths.clear();
+        self.confirm_delete = false;
+        self.feedback = None;
         self.scan_receiver = Some(receiver);
         self.progress = Some(progress);
 
@@ -43,6 +55,46 @@ impl DedupApp {
                 crate::features::scan::scan_directory_with_progress(&root, &thread_progress);
             let _ = sender.send(result);
         });
+    }
+
+    pub fn delete_selected(&mut self) {
+        let mut paths: Vec<PathBuf> = self.selected_paths.iter().cloned().collect();
+        paths.sort();
+        let mut deleted_paths = HashSet::new();
+        let mut failures = Vec::new();
+
+        for path in paths {
+            match crate::features::file_actions::move_to_recycle_bin(&path) {
+                Ok(()) => {
+                    deleted_paths.insert(path);
+                }
+                Err(error) => failures.push(format!("{}: {error}", path.display())),
+            }
+        }
+
+        self.selected_paths
+            .retain(|path| !deleted_paths.contains(path));
+        if let Some(report) = &mut self.report {
+            prune_deleted_files(report, &deleted_paths, &self.selected_paths);
+        }
+
+        let deleted_count = deleted_paths.len();
+        let (message, is_error) = if failures.is_empty() {
+            (
+                crate::shared::i18n::DELETE_SUCCESS.replace("{}", &deleted_count.to_string()),
+                false,
+            )
+        } else {
+            let heading = if deleted_count == 0 {
+                crate::shared::i18n::DELETE_FAILED.to_owned()
+            } else {
+                crate::shared::i18n::DELETE_PARTIAL
+                    .replace("{deleted}", &deleted_count.to_string())
+                    .replace("{failed}", &failures.len().to_string())
+            };
+            (format!("{heading}\n{}", failures.join("\n")), true)
+        };
+        self.feedback = Some(ActionFeedback { message, is_error });
     }
 
     fn poll_scan(&mut self) {
@@ -73,6 +125,25 @@ impl DedupApp {
     }
 }
 
+fn prune_deleted_files(
+    report: &mut ScanReport,
+    deleted_paths: &HashSet<PathBuf>,
+    selected_paths: &HashSet<PathBuf>,
+) {
+    for group in &mut report.groups {
+        group
+            .files
+            .retain(|file| !deleted_paths.contains(&file.path));
+    }
+    report.groups.retain(|group| {
+        group.files.len() > 1
+            || group
+                .files
+                .iter()
+                .any(|file| selected_paths.contains(&file.path))
+    });
+}
+
 impl eframe::App for DedupApp {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_scan();
@@ -80,5 +151,48 @@ impl eframe::App for DedupApp {
             context.request_repaint_after(std::time::Duration::from_millis(100));
         }
         duplicates::show(context, self);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::prune_deleted_files;
+    use crate::entities::duplicate::{DuplicateGroup, FileEntry, ScanReport};
+    use std::collections::HashSet;
+    use std::path::PathBuf;
+
+    #[test]
+    fn prune_removes_moved_files_and_keeps_selected_failures_visible() {
+        let moved = PathBuf::from("moved.bin");
+        let failed = PathBuf::from("failed.bin");
+        let mut report = ScanReport {
+            groups: vec![DuplicateGroup {
+                hash: "hash".to_owned(),
+                file_size: 10,
+                category: "bin".to_owned(),
+                files: vec![
+                    FileEntry {
+                        path: moved.clone(),
+                        size: 10,
+                        is_sensitive: false,
+                    },
+                    FileEntry {
+                        path: failed.clone(),
+                        size: 10,
+                        is_sensitive: false,
+                    },
+                ],
+            }],
+            scanned_files: 2,
+            elapsed_seconds: 0.0,
+        };
+        let deleted_paths = HashSet::from([moved]);
+        let selected_paths = HashSet::from([failed.clone()]);
+
+        prune_deleted_files(&mut report, &deleted_paths, &selected_paths);
+
+        assert_eq!(report.groups.len(), 1);
+        assert_eq!(report.groups[0].files.len(), 1);
+        assert_eq!(report.groups[0].files[0].path, failed);
     }
 }

@@ -25,8 +25,26 @@ pub const ERROR_TITLE: &str = "Không thể hoàn tất quét";
 pub const SEARCH: &str = "Tìm nhanh";
 pub const FILTER: &str = "Định dạng";
 pub const GROUP: &str = "Nhóm";
-pub const VERSION: &str = "FAST DEDUP  ·  0.2.2";
-pub const SAFETY_NOTE: &str = "Chỉ quét và lọc kết quả — ứng dụng không tự ý xóa hay thay đổi tệp.";
+pub const OPEN_LOCATION: &str = "Mở vị trí";
+pub const SELECTED_FILES: &str = "Đã chọn";
+pub const SELECT_VISIBLE: &str = "Chọn kết quả đang hiện";
+pub const CLEAR_SELECTION: &str = "Bỏ chọn";
+pub const DELETE_SELECTED: &str = "Xóa đã chọn";
+pub const CONFIRM_DELETE_TITLE: &str = "Xác nhận chuyển tệp vào Thùng rác";
+pub const CONFIRM_DELETE_BODY: &str =
+    "Bạn sắp chuyển các tệp đã chọn vào Thùng rác. Có thể khôi phục chúng từ Thùng rác.";
+pub const DELETE_CONFIRM_BUTTON: &str = "Chuyển vào Thùng rác";
+pub const CANCEL: &str = "Hủy";
+pub const CONFIRM_DELETE_SUMMARY: &str = "{count} tệp đã chọn · tổng dung lượng {size}";
+pub const DELETE_SUCCESS: &str = "Đã chuyển {} tệp vào Thùng rác.";
+pub const DELETE_PARTIAL: &str =
+    "Đã chuyển {deleted} tệp vào Thùng rác; {failed} tệp chưa chuyển được:";
+pub const DELETE_FAILED: &str = "Không chuyển được tệp vào Thùng rác:";
+pub const LOCATION_OPENED: &str = "Đã mở vị trí tệp trong File Explorer.";
+pub const CONFIRM_MORE_FILES: &str = "... và {} tệp khác";
+pub const VERSION: &str = "FAST DEDUP  ·  0.3.0";
+pub const SAFETY_NOTE: &str =
+    "Chỉ chuyển tệp vào Thùng rác sau khi bạn chọn và xác nhận — không xóa vĩnh viễn.";
 pub const EMPTY_FOLDER_ERROR: &str = "Vui lòng nhập hoặc chọn thư mục cần quét.";
 pub const SCAN_INTERRUPTED_ERROR: &str = "Tác vụ quét đã dừng bất ngờ.";
 pub const INVALID_FOLDER: &str = "Đường dẫn không phải là thư mục hợp lệ";
