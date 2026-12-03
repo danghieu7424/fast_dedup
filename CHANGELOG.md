@@ -19,3 +19,7 @@ Các thay đổi đáng chú ý của dự án được ghi lại tại đây.
 - Tăng phiên bản vá lên `0.2.2`, băm song song trên toàn bộ ứng viên và hiển thị bộ đếm trong lúc quét.
 - Tăng kích thước tối thiểu cửa sổ và định khung vùng kết quả để danh sách dễ xem, thao tác hơn.
 - Sau khi quét xong, thu gọn bộ chọn thư mục thành thông tin tóm tắt và nút mở lại; các thẻ chọn thư mục và bộ lọc phủ toàn chiều ngang.
+
+### Sửa
+
+- Làm rõ chức năng lọc tên/đường dẫn và tăng tương phản khung nhập từ khóa.

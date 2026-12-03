@@ -257,13 +257,23 @@ fn results(
                         .strong()
                         .size(12.0)
                         .color(theme::MUTED),
-                );
+                )
+                .on_hover_text(i18n::SEARCH_HELP);
                 let search_width = (ui.available_width() * 0.4).clamp(180.0, 330.0);
-                ui.add(
-                    TextEdit::singleline(search)
-                        .hint_text(i18n::SEARCH_HINT)
-                        .desired_width(search_width),
-                );
+                egui::Frame::new()
+                    .fill(Color32::WHITE)
+                    .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
+                    .corner_radius(7)
+                    .inner_margin(egui::Margin::symmetric(8, 4))
+                    .show(ui, |ui| {
+                        ui.add(
+                            TextEdit::singleline(search)
+                                .frame(false)
+                                .hint_text(i18n::SEARCH_HINT)
+                                .desired_width(search_width),
+                        )
+                        .on_hover_text(i18n::SEARCH_HELP);
+                    });
                 ui.label(
                     RichText::new(i18n::FILTER)
                         .strong()
