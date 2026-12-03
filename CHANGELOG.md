@@ -23,3 +23,4 @@ Các thay đổi đáng chú ý của dự án được ghi lại tại đây.
 ### Sửa
 
 - Làm rõ chức năng lọc tên/đường dẫn và tăng tương phản khung nhập từ khóa.
+- Giữ thanh cuộn danh sách kết quả ở trạng thái rõ nét và tăng bề rộng để dễ kéo.

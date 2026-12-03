@@ -47,7 +47,7 @@ pub const DELETE_PARTIAL: &str =
 pub const DELETE_FAILED: &str = "Không chuyển được tệp vào Thùng rác:";
 pub const LOCATION_OPENED: &str = "Đã mở vị trí tệp trong File Explorer.";
 pub const CONFIRM_MORE_FILES: &str = "... và {} tệp khác";
-pub const VERSION: &str = "FAST DEDUP  ·  0.4.1";
+pub const VERSION: &str = "FAST DEDUP  ·  0.4.2";
 pub const SAFETY_NOTE: &str =
     "Chỉ chuyển tệp vào Thùng rác sau khi bạn chọn và xác nhận — không xóa vĩnh viễn.";
 pub const EMPTY_FOLDER_ERROR: &str = "Vui lòng nhập hoặc chọn thư mục cần quét.";

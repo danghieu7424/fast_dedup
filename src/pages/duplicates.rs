@@ -319,6 +319,8 @@ fn results(
         .corner_radius(12)
         .inner_margin(8.0)
         .show(ui, |ui| {
+            ui.spacing_mut().scroll.floating = false;
+            ui.spacing_mut().scroll.bar_width = 12.0;
             egui::ScrollArea::vertical()
                 .id_salt("duplicate-results")
                 .auto_shrink([false, false])
