@@ -1,6 +1,6 @@
 # Fast Dedup
 
-Ứng dụng desktop Rust dùng `eframe/egui` để tìm tệp có nội dung trùng lặp. Giao diện hiện dùng tiếng Việt; nhãn giao diện và tên phân loại tập trung trong `src/shared/i18n.rs`.
+Ứng dụng desktop Rust dùng `eframe/egui` để tìm tệp có nội dung trùng lặp. Giao diện hiện dùng tiếng Việt, nạp font Segoe UI từ Windows để hiển thị dấu; nhãn giao diện và tên phân loại tập trung trong `src/shared/i18n.rs`.
 
 ## Môi trường phát triển
 
@@ -13,7 +13,7 @@ rustup target add x86_64-pc-windows-msvc
 cargo run
 ```
 
-Chọn thư mục trong ứng dụng hoặc nhập đường dẫn rồi nhấn **Bắt đầu quét**. Có thể lọc kết quả theo tên/đường dẫn và định dạng.
+Chọn thư mục trong ứng dụng hoặc nhập đường dẫn rồi nhấn **Bắt đầu quét**. Chọn thư mục cụ thể thay vì quét cả ổ đĩa để giảm thời gian duyệt. Có thể lọc kết quả theo tên/đường dẫn và định dạng.
 
 ## Cấu trúc mô-đun
 
@@ -37,7 +37,8 @@ Chọn thư mục trong ứng dụng hoặc nhập đường dẫn rồi nhấn 
 - Đường dẫn tệp được hiển thị đầy đủ cùng tên, dung lượng và phân loại.
 - Liên kết tượng trưng không được theo dõi. Tệp 0 byte được tính vào số đã quét nhưng không đưa vào tìm trùng.
 - Nếu không thể duyệt thư mục hoặc đọc một tệp, lần quét dừng và hiển thị lỗi; chưa có cơ chế bỏ qua lỗi theo từng tệp.
-- Chưa có thanh tiến độ phần trăm, hủy quét, lưu kết quả hoặc cấu hình giới hạn luồng I/O cho HDD.
+- Khi duyệt cây thư mục, giao diện hiển thị số tệp đã xử lý; khi băm, giao diện hiển thị tiến độ của từng giai đoạn.
+- Chưa có hủy quét, lưu kết quả hoặc cấu hình giới hạn luồng I/O cho HDD.
 
 ## Kiểm tra chất lượng
 

@@ -10,7 +10,9 @@ Các thay đổi đáng chú ý của dự án được ghi lại tại đây.
 - Hiển thị tên, đường dẫn đầy đủ, dung lượng và cảnh báo đường dẫn nhạy cảm cho từng tệp; không cung cấp thao tác xóa.
 - Tách nhãn giao diện, mô hình dữ liệu, chức năng quét và các lớp thành phần UI theo mô-đun.
 - Bổ sung kiểm thử cho quét tệp trùng và đường dẫn thư mục không hợp lệ.
+- Nạp font Segoe UI trên Windows để hiển thị tiếng Việt; thêm tiến độ riêng cho duyệt thư mục, băm mẫu và xác minh nội dung.
 
 ### Thay đổi
 
 - Chuyển manifest sang Rust edition 2024 và phiên bản `0.2.0`; đưa chức năng quét vào tác vụ nền để giao diện tiếp tục phản hồi.
+- Tăng phiên bản vá lên `0.2.1`, băm song song trên toàn bộ ứng viên và hiển thị bộ đếm trong lúc quét.

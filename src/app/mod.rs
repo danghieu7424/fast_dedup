@@ -1,7 +1,9 @@
 use crate::entities::duplicate::ScanReport;
+use crate::features::scan::ScanProgress;
 use crate::pages::duplicates;
 use eframe::egui;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
@@ -12,6 +14,7 @@ pub struct DedupApp {
     pub search: String,
     pub category: String,
     pub scan_receiver: Option<Receiver<Result<ScanReport, String>>>,
+    pub progress: Option<Arc<ScanProgress>>,
     pub scanning: bool,
     pub error: Option<String>,
 }
@@ -25,15 +28,19 @@ impl DedupApp {
         }
 
         let (sender, receiver) = mpsc::channel();
+        let progress = Arc::new(ScanProgress::default());
+        let thread_progress = Arc::clone(&progress);
         self.scanning = true;
         self.error = None;
         self.report = None;
         self.search.clear();
         self.category.clear();
         self.scan_receiver = Some(receiver);
+        self.progress = Some(progress);
 
         thread::spawn(move || {
-            let result = crate::features::scan::scan_directory(&root);
+            let result =
+                crate::features::scan::scan_directory_with_progress(&root, &thread_progress);
             let _ = sender.send(result);
         });
     }
@@ -47,16 +54,19 @@ impl DedupApp {
                 self.report = Some(report);
                 self.scanning = false;
                 self.scan_receiver = None;
+                self.progress = None;
             }
             Ok(Err(error)) => {
                 self.error = Some(error);
                 self.scanning = false;
                 self.scan_receiver = None;
+                self.progress = None;
             }
             Err(mpsc::TryRecvError::Disconnected) => {
                 self.error = Some(crate::shared::i18n::SCAN_INTERRUPTED_ERROR.to_owned());
                 self.scanning = false;
                 self.scan_receiver = None;
+                self.progress = None;
             }
             Err(mpsc::TryRecvError::Empty) => {}
         }

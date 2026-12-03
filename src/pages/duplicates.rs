@@ -19,7 +19,7 @@ pub fn show(context: &egui::Context, app: &mut DedupApp) {
             ui.add_space(22.0);
             results(ui, &mut app.search, &mut app.category, report);
         } else if app.scanning {
-            scanning_panel(ui);
+            scanning_panel(ui, app);
         } else {
             empty_state(ui);
         }
@@ -75,10 +75,21 @@ fn folder_picker(ui: &mut egui::Ui, app: &mut DedupApp) {
                 {
                     choose_folder(app);
                 }
-                if primary_button::show(ui, i18n::START_SCAN, !app.scanning) {
+                let button_label = if app.scanning {
+                    i18n::SCANNING
+                } else {
+                    i18n::START_SCAN
+                };
+                if primary_button::show(ui, button_label, !app.scanning) {
                     app.start_scan();
                 }
             });
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(i18n::FOLDER_GUIDANCE)
+                    .size(11.0)
+                    .color(theme::MUTED),
+            );
         });
 }
 
@@ -295,7 +306,42 @@ fn group_card(ui: &mut egui::Ui, group: &DuplicateGroup, index: usize) {
         });
 }
 
-fn scanning_panel(ui: &mut egui::Ui) {
+fn scanning_panel(ui: &mut egui::Ui, app: &DedupApp) {
+    let progress = app
+        .progress
+        .as_ref()
+        .map(|progress| progress.snapshot())
+        .unwrap_or_default();
+    let (title, details) = match progress.stage {
+        crate::features::scan::ScanStage::Listing => (
+            i18n::SCAN_LISTING,
+            format!(
+                "{}: {}",
+                i18n::PROGRESS_SCANNED_FILES,
+                progress.files_scanned
+            ),
+        ),
+        crate::features::scan::ScanStage::PartialHash => (
+            i18n::SCAN_PARTIAL_HASH,
+            format!(
+                "{}: {} / {} {}",
+                i18n::PROGRESS_PARTIAL_FILES,
+                progress.work_done,
+                progress.work_total,
+                i18n::PROGRESS_CANDIDATES,
+            ),
+        ),
+        crate::features::scan::ScanStage::FullHash => (
+            i18n::SCAN_FULL_HASH,
+            format!(
+                "{}: {} / {}",
+                i18n::PROGRESS_FULL_BYTES,
+                format_bytes(progress.work_done),
+                format_bytes(progress.work_total),
+            ),
+        ),
+    };
+
     egui::Frame::new()
         .fill(theme::SURFACE)
         .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
@@ -305,12 +351,21 @@ fn scanning_panel(ui: &mut egui::Ui) {
             ui.vertical_centered(|ui| {
                 ui.add(egui::Spinner::new().size(28.0).color(theme::ACCENT));
                 ui.add_space(12.0);
-                ui.label(RichText::new(i18n::SCANNING).strong().color(theme::TEXT));
-                ui.label(
-                    RichText::new(i18n::SCANNING_DETAILS)
-                        .size(12.0)
-                        .color(theme::MUTED),
-                );
+                ui.label(RichText::new(title).strong().color(theme::TEXT));
+                ui.label(RichText::new(details).size(12.0).color(theme::MUTED));
+                if matches!(
+                    progress.stage,
+                    crate::features::scan::ScanStage::PartialHash
+                        | crate::features::scan::ScanStage::FullHash
+                ) && progress.work_total > 0
+                {
+                    let fraction = progress.work_done as f64 / progress.work_total as f64;
+                    ui.add(
+                        egui::ProgressBar::new(fraction.clamp(0.0, 1.0) as f32)
+                            .desired_width(360.0)
+                            .show_percentage(),
+                    );
+                }
             });
         });
 }

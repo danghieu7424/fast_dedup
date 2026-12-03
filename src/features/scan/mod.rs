@@ -7,16 +7,69 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
 const SAMPLE_SIZE: usize = 4096;
 
-pub fn scan_directory(root: &Path) -> Result<ScanReport, String> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum ScanStage {
+    #[default]
+    Listing = 0,
+    PartialHash = 1,
+    FullHash = 2,
+}
+
+#[derive(Default)]
+pub struct ScanProgress {
+    stage: AtomicU8,
+    files_scanned: AtomicUsize,
+    work_done: AtomicU64,
+    work_total: AtomicU64,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ScanProgressSnapshot {
+    pub stage: ScanStage,
+    pub files_scanned: usize,
+    pub work_done: u64,
+    pub work_total: u64,
+}
+
+impl ScanProgress {
+    pub fn snapshot(&self) -> ScanProgressSnapshot {
+        let stage = match self.stage.load(Ordering::Relaxed) {
+            1 => ScanStage::PartialHash,
+            2 => ScanStage::FullHash,
+            _ => ScanStage::Listing,
+        };
+        ScanProgressSnapshot {
+            stage,
+            files_scanned: self.files_scanned.load(Ordering::Relaxed),
+            work_done: self.work_done.load(Ordering::Relaxed),
+            work_total: self.work_total.load(Ordering::Relaxed),
+        }
+    }
+
+    fn set_stage(&self, stage: ScanStage, total: u64) {
+        self.work_done.store(0, Ordering::Relaxed);
+        self.work_total.store(total, Ordering::Relaxed);
+        self.stage.store(stage as u8, Ordering::Relaxed);
+    }
+}
+
+pub fn scan_directory_with_progress(
+    root: &Path,
+    progress: &ScanProgress,
+) -> Result<ScanReport, String> {
     if !root.is_dir() {
         return Err(format!("{}: {}", i18n::INVALID_FOLDER, root.display()));
     }
 
     let started = Instant::now();
+    progress.set_stage(ScanStage::Listing, 0);
+    progress.files_scanned.store(0, Ordering::Relaxed);
     let mut size_groups: HashMap<u64, Vec<FileEntry>> = HashMap::new();
     let mut scanned_files = 0;
 
@@ -31,6 +84,11 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, String> {
             .metadata()
             .map_err(|error| format!("{} {}: {error}", i18n::METADATA_ERROR, path.display()))?;
         scanned_files += 1;
+        if scanned_files % 256 == 0 {
+            progress
+                .files_scanned
+                .store(scanned_files, Ordering::Relaxed);
+        }
         size_groups
             .entry(metadata.len())
             .or_default()
@@ -40,17 +98,67 @@ pub fn scan_directory(root: &Path) -> Result<ScanReport, String> {
                 size: metadata.len(),
             });
     }
+    progress
+        .files_scanned
+        .store(scanned_files, Ordering::Relaxed);
 
-    let candidates: Vec<(u64, Vec<FileEntry>)> = size_groups
+    let candidates: Vec<(u64, FileEntry)> = size_groups
         .into_iter()
         .filter(|(size, files)| *size > 0 && files.len() > 1)
+        .flat_map(|(size, files)| files.into_iter().map(move |file| (size, file)))
         .collect();
-    let mut groups: Vec<DuplicateGroup> = candidates
+
+    progress.set_stage(ScanStage::PartialHash, candidates.len() as u64);
+    let partial_hashes: Vec<(u64, [u8; 32], FileEntry)> = candidates
         .into_par_iter()
-        .map(|(size, files)| find_exact_duplicates(size, files))
-        .collect::<Result<Vec<_>, _>>()?
+        .map(|(size, file)| {
+            let hash = compute_partial_hash(&file.path, size).map_err(|error| {
+                format!("{} {}: {error}", i18n::READ_ERROR, file.path.display())
+            })?;
+            progress.work_done.fetch_add(1, Ordering::Relaxed);
+            Ok((size, hash, file))
+        })
+        .collect::<Result<_, String>>()?;
+
+    let mut partial_groups: HashMap<(u64, [u8; 32]), Vec<FileEntry>> = HashMap::new();
+    for (size, hash, file) in partial_hashes {
+        partial_groups.entry((size, hash)).or_default().push(file);
+    }
+
+    let full_candidates: Vec<(u64, FileEntry)> = partial_groups
         .into_iter()
-        .flatten()
+        .filter(|(_, files)| files.len() > 1)
+        .flat_map(|((size, _), files)| files.into_iter().map(move |file| (size, file)))
+        .collect();
+    let full_hash_bytes = full_candidates
+        .iter()
+        .map(|(_, file)| file.size)
+        .fold(0_u64, u64::saturating_add);
+    progress.set_stage(ScanStage::FullHash, full_hash_bytes);
+    let full_hashes: Vec<(u64, String, FileEntry)> = full_candidates
+        .into_par_iter()
+        .map(|(size, file)| {
+            let hash = compute_full_hash(&file.path, progress).map_err(|error| {
+                format!("{} {}: {error}", i18n::READ_ERROR, file.path.display())
+            })?;
+            Ok((size, hash, file))
+        })
+        .collect::<Result<_, String>>()?;
+
+    let mut exact_groups: HashMap<(u64, String), Vec<FileEntry>> = HashMap::new();
+    for (size, hash, file) in full_hashes {
+        exact_groups.entry((size, hash)).or_default().push(file);
+    }
+
+    let mut groups: Vec<DuplicateGroup> = exact_groups
+        .into_iter()
+        .filter(|(_, files)| files.len() > 1)
+        .map(|((size, hash), files)| DuplicateGroup {
+            hash,
+            file_size: size,
+            category: classify_extension(&files[0].path).to_owned(),
+            files,
+        })
         .collect();
 
     groups.sort_by_key(|group| std::cmp::Reverse(group.recoverable_size()));
@@ -87,55 +195,6 @@ fn classify_extension(path: &Path) -> &'static str {
     }
 }
 
-fn find_exact_duplicates(size: u64, files: Vec<FileEntry>) -> Result<Vec<DuplicateGroup>, String> {
-    let partial_hashes: Vec<([u8; 32], FileEntry)> = files
-        .into_par_iter()
-        .map(|file| {
-            let hash = compute_partial_hash(&file.path, size).map_err(|error| {
-                format!("{} {}: {error}", i18n::READ_ERROR, file.path.display())
-            })?;
-            Ok((hash, file))
-        })
-        .collect::<Result<_, String>>()?;
-
-    let mut partial_groups: HashMap<[u8; 32], Vec<FileEntry>> = HashMap::new();
-    for (hash, file) in partial_hashes {
-        partial_groups.entry(hash).or_default().push(file);
-    }
-
-    let mut result = Vec::new();
-    for partial_files in partial_groups.into_values().filter(|files| files.len() > 1) {
-        let full_hashes: Vec<(String, FileEntry)> = partial_files
-            .into_par_iter()
-            .map(|file| {
-                let hash = compute_full_hash(&file.path).map_err(|error| {
-                    format!("{} {}: {error}", i18n::READ_ERROR, file.path.display())
-                })?;
-                Ok((hash, file))
-            })
-            .collect::<Result<_, String>>()?;
-
-        let mut exact_groups: HashMap<String, Vec<FileEntry>> = HashMap::new();
-        for (hash, file) in full_hashes {
-            exact_groups.entry(hash).or_default().push(file);
-        }
-
-        for (hash, exact_files) in exact_groups
-            .into_iter()
-            .filter(|(_, files)| files.len() > 1)
-        {
-            result.push(DuplicateGroup {
-                hash,
-                file_size: size,
-                category: classify_extension(&exact_files[0].path).to_owned(),
-                files: exact_files,
-            });
-        }
-    }
-
-    Ok(result)
-}
-
 fn compute_partial_hash(path: &Path, size: u64) -> std::io::Result<[u8; 32]> {
     let mut file = File::open(path)?;
     let mut hasher = Hasher::new();
@@ -152,7 +211,7 @@ fn compute_partial_hash(path: &Path, size: u64) -> std::io::Result<[u8; 32]> {
     Ok(*hasher.finalize().as_bytes())
 }
 
-fn compute_full_hash(path: &Path) -> std::io::Result<String> {
+fn compute_full_hash(path: &Path, progress: &ScanProgress) -> std::io::Result<String> {
     let file = File::open(path)?;
     let mut reader = BufReader::with_capacity(65_536, file);
     let mut hasher = Hasher::new();
@@ -164,6 +223,9 @@ fn compute_full_hash(path: &Path) -> std::io::Result<String> {
             break;
         }
         hasher.update(&buffer[..count]);
+        progress
+            .work_done
+            .fetch_add(count as u64, Ordering::Relaxed);
     }
 
     Ok(hasher.finalize().to_hex().to_string())
@@ -194,12 +256,17 @@ mod tests {
         fs::write(&distinct, b"other contnt").expect("write test file");
         fs::write(&empty, b"").expect("write empty test file");
 
-        let report = scan_directory(&root).expect("scan test directory");
+        let progress = ScanProgress::default();
+        let report = scan_directory_with_progress(&root, &progress).expect("scan test directory");
 
         assert_eq!(report.scanned_files, 4);
         assert_eq!(report.groups.len(), 1);
         assert_eq!(report.groups[0].files.len(), 2);
         assert_eq!(report.groups[0].recoverable_size(), 12);
+        let progress = progress.snapshot();
+        assert_eq!(progress.stage, ScanStage::FullHash);
+        assert_eq!(progress.work_done, 24);
+        assert_eq!(progress.work_total, 24);
 
         fs::remove_dir_all(root).expect("clean test directory");
     }
@@ -207,6 +274,6 @@ mod tests {
     #[test]
     fn scan_rejects_a_missing_directory() {
         let missing = Path::new("directory-that-does-not-exist-fast-dedup");
-        assert!(scan_directory(missing).is_err());
+        assert!(scan_directory_with_progress(missing, &ScanProgress::default()).is_err());
     }
 }

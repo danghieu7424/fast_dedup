@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Style, Visuals};
+use std::sync::Arc;
 
 pub const BACKGROUND: Color32 = Color32::from_rgb(246, 248, 251);
 pub const SURFACE: Color32 = Color32::WHITE;
@@ -9,7 +10,17 @@ pub const BORDER: Color32 = Color32::from_rgb(229, 234, 241);
 pub const SOFT_BLUE: Color32 = Color32::from_rgb(239, 245, 255);
 pub const WARNING: Color32 = Color32::from_rgb(180, 83, 9);
 
-pub fn configure(context: &egui::Context) {
+pub fn configure(context: &egui::Context, vietnamese_font: Vec<u8>) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "segoe-ui".to_owned(),
+        Arc::new(egui::FontData::from_owned(vietnamese_font)),
+    );
+    for family in fonts.families.values_mut() {
+        family.insert(0, "segoe-ui".to_owned());
+    }
+    context.set_fonts(fonts);
+
     let mut visuals = Visuals::light();
     visuals.window_fill = BACKGROUND;
     visuals.panel_fill = BACKGROUND;
