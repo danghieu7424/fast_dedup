@@ -18,3 +18,4 @@ Các thay đổi đáng chú ý của dự án được ghi lại tại đây.
 - Chuyển manifest sang Rust edition 2024 và phiên bản `0.2.0`; đưa chức năng quét vào tác vụ nền để giao diện tiếp tục phản hồi.
 - Tăng phiên bản vá lên `0.2.2`, băm song song trên toàn bộ ứng viên và hiển thị bộ đếm trong lúc quét.
 - Tăng kích thước tối thiểu cửa sổ và định khung vùng kết quả để danh sách dễ xem, thao tác hơn.
+- Sau khi quét xong, thu gọn bộ chọn thư mục thành thông tin tóm tắt và nút mở lại; các thẻ chọn thư mục và bộ lọc phủ toàn chiều ngang.

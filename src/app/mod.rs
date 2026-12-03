@@ -20,6 +20,7 @@ pub struct DedupApp {
     pub scan_receiver: Option<Receiver<Result<ScanReport, String>>>,
     pub progress: Option<Arc<ScanProgress>>,
     pub scanning: bool,
+    pub hide_scan_controls: bool,
     pub error: Option<String>,
 }
 
@@ -40,6 +41,7 @@ impl DedupApp {
         let progress = Arc::new(ScanProgress::default());
         let thread_progress = Arc::clone(&progress);
         self.scanning = true;
+        self.hide_scan_controls = false;
         self.error = None;
         self.report = None;
         self.search.clear();
@@ -105,6 +107,7 @@ impl DedupApp {
             Ok(Ok(report)) => {
                 self.report = Some(report);
                 self.scanning = false;
+                self.hide_scan_controls = true;
                 self.scan_receiver = None;
                 self.progress = None;
             }
@@ -156,10 +159,33 @@ impl eframe::App for DedupApp {
 
 #[cfg(test)]
 mod tests {
-    use super::prune_deleted_files;
+    use super::{DedupApp, prune_deleted_files};
     use crate::entities::duplicate::{DuplicateGroup, FileEntry, ScanReport};
     use std::collections::HashSet;
     use std::path::PathBuf;
+
+    #[test]
+    fn completed_scan_hides_folder_controls() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        sender
+            .send(Ok(ScanReport {
+                groups: Vec::new(),
+                scanned_files: 0,
+                elapsed_seconds: 0.0,
+            }))
+            .unwrap();
+        let mut app = DedupApp {
+            scan_receiver: Some(receiver),
+            scanning: true,
+            ..DedupApp::default()
+        };
+
+        app.poll_scan();
+
+        assert!(app.hide_scan_controls);
+        assert!(!app.scanning);
+        assert!(app.report.is_some());
+    }
 
     #[test]
     fn prune_removes_moved_files_and_keeps_selected_failures_visible() {

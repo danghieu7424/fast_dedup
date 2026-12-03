@@ -13,7 +13,7 @@ rustup target add x86_64-pc-windows-msvc
 cargo run
 ```
 
-Chọn thư mục trong ứng dụng hoặc nhập đường dẫn rồi nhấn **Bắt đầu quét**. Chọn thư mục cụ thể thay vì quét cả ổ đĩa để giảm thời gian duyệt. Có thể lọc kết quả theo tên/đường dẫn và định dạng, chọn từng tệp trùng, mở vị trí trong File Explorer hoặc chuyển tệp được chọn vào Thùng rác sau khi xác nhận.
+Chọn thư mục trong ứng dụng hoặc nhập đường dẫn rồi nhấn **Bắt đầu quét**. Chọn thư mục cụ thể thay vì quét cả ổ đĩa để giảm thời gian duyệt. Có thể lọc kết quả theo tên/đường dẫn và định dạng, chọn từng tệp trùng, mở vị trí trong File Explorer hoặc chuyển tệp được chọn vào Thùng rác sau khi xác nhận. Khi quét xong, phần chọn thư mục được thu gọn; nhấn **Quét mục khác** để mở lại.
 
 ## Cấu trúc mô-đun
 

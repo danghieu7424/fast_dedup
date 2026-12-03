@@ -10,9 +10,21 @@ use std::path::PathBuf;
 
 pub fn show(context: &egui::Context, app: &mut DedupApp) {
     templates::page_frame::show(context, |ui| {
-        header(ui);
-        ui.add_space(18.0);
-        folder_picker(ui, app);
+        if app.hide_scan_controls {
+            if let Some(report) = &app.report {
+                completed_scan_summary(
+                    ui,
+                    &app.folder,
+                    report.scanned_files,
+                    report.elapsed_seconds,
+                    &mut app.hide_scan_controls,
+                );
+            }
+        } else {
+            header(ui);
+            ui.add_space(18.0);
+            folder_picker(ui, app);
+        }
         if let Some(error) = &app.error {
             error_banner(ui, error);
         }
@@ -68,6 +80,7 @@ fn folder_picker(ui: &mut egui::Ui, app: &mut DedupApp) {
         .corner_radius(12)
         .inner_margin(16.0)
         .show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(i18n::FOLDER_LABEL)
                     .size(13.0)
@@ -105,6 +118,48 @@ fn folder_picker(ui: &mut egui::Ui, app: &mut DedupApp) {
                     .size(11.0)
                     .color(theme::MUTED),
             );
+        });
+}
+
+fn completed_scan_summary(
+    ui: &mut egui::Ui,
+    folder: &str,
+    scanned_files: usize,
+    elapsed_seconds: f64,
+    hide_scan_controls: &mut bool,
+) {
+    egui::Frame::new()
+        .fill(theme::SURFACE)
+        .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
+        .corner_radius(12)
+        .inner_margin(12.0)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(i18n::CURRENT_SCAN_FOLDER)
+                        .strong()
+                        .color(theme::TEXT),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(i18n::SCAN_ANOTHER).clicked() {
+                        *hide_scan_controls = false;
+                    }
+                    ui.label(
+                        RichText::new(format!(
+                            "{}: {} · {:.1} {}",
+                            i18n::FILES_SCANNED,
+                            scanned_files,
+                            elapsed_seconds,
+                            i18n::SECONDS,
+                        ))
+                        .size(12.0)
+                        .color(theme::MUTED),
+                    );
+                });
+            });
+            ui.add(egui::Label::new(RichText::new(folder).size(12.0).color(theme::MUTED)).wrap())
+                .on_hover_text(folder);
         });
 }
 
@@ -195,6 +250,7 @@ fn results(
         .corner_radius(12)
         .inner_margin(14.0)
         .show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(i18n::SEARCH)

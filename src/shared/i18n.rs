@@ -1,14 +1,17 @@
 pub const APP_NAME: &str = "Tìm tệp trùng lặp";
 pub const EYEBROW: &str = "QUẢN LÝ TỆP TIN";
 pub const HEADLINE: &str = "Tìm tệp trùng lặp";
-pub const INTRO: &str = "Quét an toàn, xem rõ từng đường dẫn. Tệp của bạn luôn được giữ nguyên.";
+pub const INTRO: &str =
+    "Quét an toàn, xem rõ từng đường dẫn. Chỉ chuyển tệp vào Thùng rác khi bạn xác nhận.";
 pub const FOLDER_LABEL: &str = "Thư mục cần quét";
 pub const FOLDER_HINT: &str = "Nhập đường dẫn thư mục...";
 pub const FOLDER_GUIDANCE: &str =
     "Chọn thư mục cụ thể để quét nhanh hơn; quét cả ổ đĩa có thể mất nhiều thời gian.";
 pub const BROWSE: &str = "Chọn thư mục";
 pub const START_SCAN: &str = "Bắt đầu quét";
+pub const SCAN_ANOTHER: &str = "Quét mục khác";
 pub const SCANNING: &str = "Đang quét thư mục...";
+pub const CURRENT_SCAN_FOLDER: &str = "Thư mục đã quét";
 pub const SEARCH_HINT: &str = "Lọc theo tên tệp hoặc đường dẫn";
 pub const ALL_CATEGORIES: &str = "Tất cả định dạng";
 pub const RESULTS: &str = "Kết quả trùng lặp";
@@ -42,7 +45,7 @@ pub const DELETE_PARTIAL: &str =
 pub const DELETE_FAILED: &str = "Không chuyển được tệp vào Thùng rác:";
 pub const LOCATION_OPENED: &str = "Đã mở vị trí tệp trong File Explorer.";
 pub const CONFIRM_MORE_FILES: &str = "... và {} tệp khác";
-pub const VERSION: &str = "FAST DEDUP  ·  0.3.0";
+pub const VERSION: &str = "FAST DEDUP  ·  0.4.0";
 pub const SAFETY_NOTE: &str =
     "Chỉ chuyển tệp vào Thùng rác sau khi bạn chọn và xác nhận — không xóa vĩnh viễn.";
 pub const EMPTY_FOLDER_ERROR: &str = "Vui lòng nhập hoặc chọn thư mục cần quét.";
