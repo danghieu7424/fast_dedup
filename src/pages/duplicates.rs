@@ -246,15 +246,23 @@ fn results(
         return;
     }
 
-    let list_height = (ui.available_height() - 48.0).max(0.0);
-    egui::ScrollArea::vertical()
-        .id_salt("duplicate-results")
-        .max_height(list_height)
+    let list_height = (ui.available_height() - 56.0).max(0.0);
+    egui::Frame::new()
+        .fill(theme::SURFACE)
+        .stroke(egui::Stroke::new(1.0_f32, theme::BORDER))
+        .corner_radius(12)
+        .inner_margin(8.0)
         .show(ui, |ui| {
-            for (index, group) in visible_groups.iter().enumerate() {
-                group_card(ui, group, index, selected_paths, feedback);
-                ui.add_space(8.0);
-            }
+            egui::ScrollArea::vertical()
+                .id_salt("duplicate-results")
+                .auto_shrink([false, false])
+                .max_height(list_height)
+                .show(ui, |ui| {
+                    for (index, group) in visible_groups.iter().enumerate() {
+                        group_card(ui, group, index, selected_paths, feedback);
+                        ui.add_space(8.0);
+                    }
+                });
         });
 }
 
